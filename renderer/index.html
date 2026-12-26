@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dynamic Notch</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- No webfont / CDN script in <head>: both blocked first paint, and on a cold
+       start the notch painted its idle clock before the startup animation could
+       begin. Lottie is loaded once at the end of <body> instead. -->
+</head>
+<body>
+    <!-- Starts in the boot state so the very first paint is a bare notch that
+         expands into the startup animation — never the clock or dashboard. -->
+    <div id="notch" class="notch collapsed boot" data-state="startup">
+      <!-- ═══ COLLAPSED BAR ═══ -->
+      <div class="collapsed-view" id="collapsedView">
+        <div class="c-left">
+          <div id="cUnreadBadge" style="display: none; background: #ef4444; color: white; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-right: 8px;">1</div>
+          <div class="c-time-wrap" id="cTimeWrap">
+            <span class="c-time" id="cTime">9:41</span>
+            <span class="c-period" id="cPeriod">Pm</span>
+          </div>
+          <img class="c-album-img" id="cAlbumImg" src="" alt="" />
+        </div>
+        <div class="c-center">
+          <span class="c-date" id="cDate"></span>
+          <span class="c-song" id="cSongTitle"></span>
+          <span class="c-dl-name" id="cDlName"></span>
+        </div>
+        <div class="c-right">
+          <div class="c-eq" id="cEq"><span></span><span></span><span></span><span></span></div>
+          <!-- Download progress (compact, never expands the notch) -->
+          <div class="c-dl" id="cDl">
+            <svg class="c-dl-ring" id="cDlRingSvg" viewBox="0 0 36 36">
+              <circle class="ring-bg" cx="18" cy="18" r="15" />
+              <circle class="ring-fill dl-ring-fill" id="cDlRingFill" cx="18" cy="18" r="15" />
+            </svg>
+            <svg class="c-dl-check" id="cDlCheck" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <!-- Timer Collapsed -->
+          <div class="c-timer" id="cTimer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span id="cTimerTime" style="font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums;">0:00</span>
+          </div>
+          <div class="c-batt" id="cBattery">
+            <svg width="22" height="11" viewBox="0 0 22 11" fill="none" id="cBattIcon">
+              <rect x="0.5" y="0.5" width="18" height="10" rx="3" stroke="rgba(255,255,255,0.4)" stroke-width="1" />
+              <path d="M20 3.5C20.5 3.5 21 4 21 5.5C21 7 20.5 7.5 20 7.5" stroke="rgba(255,255,255,0.4)" stroke-width="1" stroke-linecap="round"/>
+              <rect id="cBattInner" x="2" y="2" width="15" height="7" rx="1.5" fill="currentColor" />
+              <path id="cBattZap" d="M10 2L7 6h2.5l-1 3.5L12 5H9.5L10 2z" fill="var(--bg)" style="display:none;"/>
+            </svg>
+            <span id="cBattPct"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: IDLE (Dashboard) ═══ -->
+        <div class="panel panel-idle" id="panelIdle">
+          <!-- Vertical icon rail. Collapsed it is a column of circles; hovering
+               anywhere on it slides every item open into a white pill. -->
+          <div class="dash-rail" id="dashRail">
+            <div class="rail-item" id="dashHomeBtn" title="Home">
+              <span class="rail-ico"><svg class="rail-grid" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
+              <span class="rail-label">Home</span>
+            </div>
+            <div class="rail-item" id="dashOpenTrayBtn" title="File Tray">
+              <span class="rail-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg></span>
+              <span class="rail-label">File Tray</span>
+            </div>
+            <div class="rail-item" id="dashOpenCamBtn" title="Camera">
+              <span class="rail-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span>
+              <span class="rail-label">Camera</span>
+            </div>
+            <div class="rail-item" id="dashOpenTasksBtn" title="Tasks">
+              <span class="rail-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 7 5 9 9 5"></polyline><polyline points="3 17 5 19 9 15"></polyline><line x1="13" y1="7" x2="21" y2="7"></line><line x1="13" y1="17" x2="21" y2="17"></line></svg></span>
+              <span class="rail-label">Tasks</span>
+            </div>
+            <div class="rail-item" id="dashOpenTimerBtn" title="Timer">
+              <span class="rail-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><line x1="12" y1="9" x2="12" y2="13"></line><line x1="9" y1="2" x2="15" y2="2"></line></svg></span>
+              <span class="rail-label">Timer</span>
+            </div>
+          </div>
+          <div class="dash">
+            <div class="dash-header" style="display: flex; margin-bottom: 8px; align-items: center;">
+              <!-- Left side matching Music Column width (310px) -->
+              <div class="dash-header-left" style="flex: 0 0 260px; display: flex; align-items: center; padding-right: 8px;">
+                <!-- Icons live in the vertical rail overlay (.dash-rail); the
+                     rail is cleared by .dash's left padding, so no spacer here. -->
+                <div style="font-size: 15px; font-weight: 700; color: #fff; margin-left: 210px; letter-spacing: -0.01em; white-space: nowrap;" id="bigTime">1:47 PM</div>
+              </div>
+              
+              <!-- Right side matching Widgets Column -->
+              <div style="flex: 1; display: flex; align-items: center; justify-content: space-between; padding-left: 8px;">
+                <div style="font-size: 15px; font-weight: 600; color: #fff; margin-right: auto; margin-left: 160px; letter-spacing: -0.01em; white-space: nowrap;" id="bigDate">Sat, Jun 27</div>
+                <div class="dash-battery" id="dashHeaderBattery" style="display: flex; align-items: center;">
+                  <span id="dashBattPctText" style="color: #22c55e; font-size: 13px; font-weight: 600;">80%</span>
+                  <svg class="pill-batt-svg" viewBox="0 0 24 12" style="width:24px;height:12px;margin-left:6px;">
+                    <rect x="1" y="1" width="20" height="10" rx="3" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" fill="none"/>
+                    <rect id="dashBattFill" x="2.5" y="2.5" width="16" height="7" rx="1.5" fill="#22c55e"/>
+                    <path d="M22 4v4a1 1 0 0 0 0 -4z" fill="rgba(255,255,255,0.4)"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+           <div class="dash-main" id="dashMainContent" style="display: flex; flex: 1; padding: 0; position: relative;">
+            <!-- Music Column -->
+            <div class="dash-music" id="dashMusicCol" style="display: flex; flex-direction: row; gap: 12px; align-items: center; padding: 0 8px 0 0; border-right: 1px solid rgba(255,255,255,0.05);">
+              <!-- Left Side: Large Album Art -->
+              <div class="dash-art" style="width: 72px; height: 72px; border-radius: 16px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.4); position: relative; overflow: hidden; cursor: pointer;" id="dashArtContainer">
+                <img id="dashCoverImg" src="" crossorigin="anonymous" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: 2; pointer-events: none;"/>
+                <div class="dash-art-placeholder" id="dashArtPlaceholder" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#6C5CE7,#a29bfe); opacity: 0.6; font-size: 32px; color: rgba(255,255,255,0.8); position: relative; z-index: 1;">♪</div>
+              </div>
+              
+              <!-- Right Side: Details and Controls -->
+              <div class="dash-music-details" style="flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0;">
+                
+                <!-- Top Row: Title and EQ -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2px;">
+                  <div class="dash-title" id="dashSongTitle" style="font-weight: 700; font-size: 16px; color: #fff; margin-bottom: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Not Playing</div>
+                  <div class="dash-equalizer equalizer" id="dashEqualizer" style="height: 14px; margin-top: 2px;">
+                    <span></span><span></span><span></span><span></span>
+                  </div>
+                </div>
+                
+                <!-- Artist Row -->
+                <div class="dash-artist" id="dashSongArtist" style="color: rgba(255,255,255,0.7); font-size: 14px; font-weight: 500; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Open Spotify</div>
+                <!-- Album Row -->
+                <div class="dash-album" id="dashSongAlbum" style="display:none;color:rgba(255,255,255,0.5);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:8px"></div>
+
+                <!-- Seek Bar Row -->
+                <div class="mu-seek dash-seek" style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 0;">
+                  <span class="mu-time" id="dashTimeElapsed" style="font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; min-width: 28px; text-align: left;">0:00</span>
+                  <div class="mu-bar" id="dashSeekArea" style="flex: 1; height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; position: relative; cursor: pointer;">
+                    <div class="mu-fill" id="dashSeekFill" style="height: 100%; width: 0%; background: #fff; border-radius: 3px; transition: width 0.1s linear;"></div>
+                    <div class="mu-thumb" id="dashSeekThumb" style="position: absolute; top: 50%; left: 0%; transform: translate(-50%, -50%); width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); opacity: 1;"></div>
+                  </div>
+                  <span class="mu-time" id="dashTimeTotal" style="font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right;">-0:00</span>
+                </div>
+
+                <!-- Controls Row -->
+                <div class="dash-ctrls" style="display: flex; justify-content: space-between; align-items: center; padding: 0; margin: 0;">
+                  <button id="dashStarBtn" class="dash-ctrl mu-btn" style="color: rgba(255,255,255,0.5);" title="Play in Notch PiP"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><rect x="12" y="12" width="8" height="8" rx="2" ry="2" fill="currentColor"></rect></svg></button>
+                  
+                  <div style="display: flex; align-items: center; gap: 24px;">
+                    <button id="dashPrevBtn" class="dash-ctrl mu-btn skip" style="color: rgba(255,255,255,0.7);"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+                    <button id="dashPlayBtn" class="dash-ctrl mu-btn play" style="color: #fff;"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+                    <button id="dashNextBtn" class="dash-ctrl mu-btn skip" style="color: rgba(255,255,255,0.7);"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+                  </div>
+                  
+                  <button id="dashChevronBtn" class="dash-ctrl mu-btn" style="color: rgba(255,255,255,0.5);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-sep" id="dashMusicSep" style="display: none;"></div>
+
+            <!-- Mid Column: Calendar -->
+            <div class="dash-mid-col" style="display: flex; flex-direction: column; gap: 2px; width: 280px; margin-left: auto; margin-right: 12px; min-height: 0;">
+              <!-- Calendar Column -->
+              <div class="dash-cal" style="width: 100% !important; margin: 0 !important;">
+                <div class="dash-cal-row">
+                  <div class="dash-month-large">
+                    <span class="cal-arrow" id="calPrevBtn">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 16.58L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.42z"/></svg>
+                    </span>
+                    <span id="dashMonth">Oct</span>
+                    <span class="cal-arrow" id="calNextBtn">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8.59 16.58L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.42z"/></svg>
+                    </span>
+                  </div>
+                  <div class="dash-cal-right">
+                     <div class="dash-cal-strip" id="dashDays"></div>
+                     <div class="dash-cal-footer" id="dashCalFooter" style="display: none; align-items: center; gap: 6px; white-space: normal; overflow-wrap: anywhere; color: rgba(255,255,255,0.35);">
+                       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M19,19H5V8H19M16,1V3H8V1H6V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3H18V1M17,12H12V17H17V12Z"/></svg>
+                       <span id="dashFooterText"></span>
+                     </div>
+                   </div>
+                 </div>
+                </div>
+
+                <div class="ql-label">Quick Start</div>
+                <div id="quickLaunchGrid" class="quick-launch-grid">
+                  <div class="ql-square" id="qlSquare0" data-index="0" data-has-app="false" title="Click to pin the app you're currently on">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </div>
+                  <div class="ql-square" id="qlSquare1" data-index="1" data-has-app="false" title="Click to pin the app you're currently on">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </div>
+                  <div class="ql-square" id="qlSquare2" data-index="2" data-has-app="false" title="Click to pin the app you're currently on">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </div>
+                  <div class="ql-square" id="qlSquare3" data-index="3" data-has-app="false" title="Click to pin the app you're currently on">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </div>
+                  <div class="ql-square" id="qlSquare4" data-index="4" data-has-app="false" title="Click to pin the app you're currently on">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="dash-sep" id="dashWidgetSep"></div>
+            
+            <div class="dash-widgets" id="dashWidgetsCol" style="display: flex; flex-direction: column; gap: 12px; padding: 4px 0 4px 8px; position: relative; overflow: visible;">
+              <!-- Plus button placed on right edge bridging search and weather -->
+              <div class="dash-add-widget" id="addWidgetBtn" style="position: absolute; top: 40px; right: -4px; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.3); color: #000000; z-index: 10; font-weight: bold;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </div>
+
+              <div class="search-box-container" style="height: 32px; position: relative;">
+                <div class="search-box" id="searchBoxOuter" style="background: #fff; border-radius: 16px; display: flex; align-items: center; padding: 0 40px 0 12px; width: 100%; height: 100%; box-sizing: border-box; transition: width 0.3s ease;">
+                  <svg id="searchGoogleIcon" width="18" height="18" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="cursor: pointer; flex-shrink: 0;">
+                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                  </svg>
+                  <input type="text" id="dashSearchInput" placeholder="Search Google..." style="border: none; outline: none; background: transparent; padding-left: 12px; font-size: 14px; color: #5f6368; flex: 1; min-width: 0; font-weight: 500;" />
+                </div>
+                <div class="search-mic" id="searchMicBtn" title="Search by Voice" style="flex-shrink: 0; cursor: pointer; display: flex; align-items: center; position: absolute; right: 4px; top: 50%; transform: translateY(-50%);">
+                  <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+                    <path fill="#4285f4" d="M12,14c1.66,0,3-1.34,3-3V5c0-1.66-1.34-3-3-3S9,3.34,9,5v6C9,12.66,10.34,14,12,14z"/>
+                    <path fill="#34a853" d="M11,18.92h2V22h-2V18.92z"/>
+                    <path fill="#fbbc04" d="M7,11H5c0,1.93,0.78,3.68,2.05,4.95l1.41-1.41C7.56,13.63,7,12.38,7,11z"/>
+                    <path fill="#ea4335" d="M12,17c-1.66,0-3.15-0.67-4.24-1.76l-1.41,1.41C7.79,18.1,9.8,19,12,19c3.31,0,6-2.69,6-6h-2C16,15.21,14.21,17,12,17z"/>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="dash-weather weather-cloudy" id="dashWeather" title="Open full forecast">
+                <div class="wx-now">
+                  <div class="wx-city" id="weatherCity">Detecting…</div>
+                  <div class="wx-temp-row">
+                    <span class="wx-temp" id="weatherTemp">--°</span>
+                    <span class="wx-glyph" id="weatherIcon">☁️</span>
+                  </div>
+                  <div class="wx-meta">
+                    <span class="wx-cond" id="weatherCond">—</span>
+                    <span class="wx-hl" id="weatherHL"></span>
+                  </div>
+                </div>
+                <div class="wx-hourly" id="weatherHourly"></div>
+              </div>
+
+              <!-- Stocks widget (occupies the same slot as weather; toggled via the + picker) -->
+              <div class="dash-stocks" id="dashStocks" style="display: none;">
+                <div class="stocks-header">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"></polyline><polyline points="15 7 21 7 21 13"></polyline></svg>
+                  <button class="stocks-mode-btn" id="stocksModeBtn" type="button">
+                    <span id="stocksTitle">Markets</span>
+                    <svg class="stocks-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </button>
+                  <!-- Watchlist search (shown only in watchlist mode, beside the title) -->
+                  <div class="watchlist-add" id="watchlistAdd" style="display:none;">
+                    <svg class="wl-search-ic" id="watchlistAddBtn" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" id="watchlistInput" placeholder="Add" maxlength="8" autocomplete="off" spellcheck="false" />
+                  </div>
+                  <!-- Market vs Watchlist dropdown -->
+                  <div class="stocks-mode-menu" id="stocksModeMenu" style="display:none;">
+                    <div class="sm-item" data-mode="market"><span class="sm-name">Market</span><span class="sm-check">✓</span></div>
+                    <div class="sm-item" data-mode="watchlist"><span class="sm-name">Stocks watchlist</span><span class="sm-check">✓</span></div>
+                  </div>
+                </div>
+                <div class="stocks-body">
+                  <div class="stocks-row" id="stocksRow">
+                    <div class="stocks-loading">Loading markets…</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Widget picker (opened by the + button) — multi-select -->
+              <div class="widget-picker" id="widgetPicker" style="display: none;">
+                <div class="wp-title">Widgets</div>
+                <div class="wp-item" data-widget="weather">
+                  <span class="wp-name">Weather</span><span class="wp-check">✓</span>
+                </div>
+                <div class="wp-item" data-widget="stocks">
+                  <span class="wp-name">Markets</span><span class="wp-check">✓</span>
+                </div>
+              </div>
+
+              <!-- Carousel arrow (appears when 2+ widgets are selected) -->
+              <button class="widget-nav widget-nav-prev" id="widgetNavPrev" type="button" style="display:none;" title="Previous widget">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button class="widget-nav" id="widgetNav" type="button" style="display:none;" title="Next widget">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+              </div>
+            </div>
+            
+            <!-- NEW: File tray content inside dash -->
+          <div class="dash-file-tray" id="dashFileTrayContent" style="display: none; flex-direction: row; align-items: stretch; gap: 12px; padding-top: 8px; flex: 1;">
+            <div class="ft-left" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 120px; flex-shrink: 0;">
+              <div id="quickShareIcon" class="ft-share-icon" style="width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%;" onclick="window.notchAPI.openQuickShare()">
+                 <img src="../assets/quickshare.png" style="width: 100%; height: 100%; object-fit: contain;" />
+              </div>
+              <div style="color: #fff; font-size: 14px; font-weight: 600;">Quick Share</div>
+            </div>
+            <div class="ft-dropzone" id="ftDropzone" style="flex: 1; border: 2px dashed rgba(255,255,255,0.3); border-radius: 16px; background: rgba(255,255,255,0.05); display: flex; align-items: center; padding: 8px 12px; gap: 12px; overflow-x: auto; scrollbar-width: none; position: relative; margin-right: 10px;">
+              <div id="ftEmptyText" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.4); font-size: 14px; pointer-events: none;">Drop files here</div>
+            </div>
+</div>
+          
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: SLIDER (VOL/BRIGHT) ═══ -->
+      <div class="panel panel-slider" id="panelSlider">
+        <div class="slider-icon" id="sliderIcon"></div>
+        <div class="slider-bar-container">
+          <div class="slider-track">
+            <div class="slider-fill" id="sliderFill"></div>
+          </div>
+        </div>
+        <div class="slider-num" id="sliderPct">1</div>
+      </div>
+
+      <!-- ═══ PANEL: CAMERA ═══ -->
+      <div class="panel panel-camera" id="panelCamera">
+        <div class="cam-frame">
+          <div class="cam-loading" id="camLoading"><div class="cam-spinner"></div></div>
+          <video id="camVideo" autoplay muted playsinline></video>
+        </div>
+        <div class="cam-error" id="camError"></div>
+        <div class="cam-close" id="camCloseBtn" title="Close camera">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: TASKS ═══ -->
+      <div class="panel panel-tasks" id="panelTasks">
+        <div class="tasks-head">
+          <span class="tasks-title">Tasks</span>
+          <span class="tasks-count" id="tasksCount">0 left</span>
+          <div class="tasks-close" id="tasksCloseBtn" title="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </div>
+        </div>
+        <div class="tasks-list" id="tasksList"></div>
+      </div>
+
+      <!-- ═══ PANEL: TIMER SETUP (wheel picker) ═══ -->
+      <div class="panel panel-timer-setup" id="panelTimerSetup">
+        <div class="tp-wrap">
+          <div class="tp-highlight"></div>
+          <div class="tp-col" id="tpHours"   data-unit="hours"><div class="tp-items"></div></div>
+          <div class="tp-col" id="tpMinutes" data-unit="min"><div class="tp-items"></div></div>
+          <div class="tp-col" id="tpSeconds" data-unit="sec"><div class="tp-items"></div></div>
+        </div>
+        <div class="tp-actions">
+          <button id="tpStartBtn" class="tp-start">Start</button>
+        </div>
+        <div class="tp-close" id="tpCancelBtn" title="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: HOVER TICKLES ═══ -->
+      <div class="panel panel-hover" id="panelHoverToggles">
+        <div class="hover-toggles">
+          <div class="ht-btn" id="htMicToggle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ht-icon mic-on"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+          </div>
+          <div class="ht-btn" id="htCamToggle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ht-icon cam-on"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: PAIRING ═══ -->
+      <div class="panel panel-pairing" id="panelPairing">
+        <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #fff; text-align: center;">Connect to Messages</div>
+        <button id="openLoginBtn" style="padding: 8px 16px; border-radius: 16px; border: none; background: #34c759; color: #fff; font-weight: 600; cursor: pointer; margin-top: 8px; width: 100%;" onclick="if(window.notchAPI && window.notchAPI.openLoginWindow) window.notchAPI.openLoginWindow();">Open Login Window</button>
+      </div>
+
+
+      <!-- ═══ PANEL: MUSIC ═══ -->
+      <div class="panel panel-music" id="panelMusic" style="display: flex; flex-direction: row; gap: 16px; align-items: center; padding: 12px 20px; position: relative;">
+        
+        <!-- Left Side: Large Album Art -->
+        <div class="mu-art" id="albumArt" style="width: 84px; height: 84px; border-radius: 18px; flex-shrink: 0; position: relative; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">
+          <img id="coverImg" src="" alt="" crossorigin="anonymous" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: 2;" />
+          <div class="mu-art-ph" id="albumPlaceholder" style="width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center;">
+            <div class="mu-art-grad" style="position: absolute; inset: 0; background: linear-gradient(135deg,#6C5CE7,#a29bfe); opacity: 0.6;"></div>
+            <div class="mu-art-note" style="position: relative; z-index: 2; font-size: 32px; color: rgba(255,255,255,0.8);">♫</div>
+          </div>
+        </div>
+        
+        <!-- Right Side: Details and Controls -->
+        <div class="mu-info-container" style="flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0;">
+          
+          <!-- Top Row: Title and EQ -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2px;">
+            <div class="mu-title" id="songTitle" style="font-weight: 700; font-size: 16px; color: #fff; margin-bottom: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Not Playing</div>
+            <div class="equalizer" id="equalizer" style="height: 14px; margin-top: 2px;">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          
+          <!-- Artist Row -->
+          <div class="mu-artist" id="songArtist" style="color: rgba(255,255,255,0.7); font-size: 14px; font-weight: 500; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Open Spotify</div>
+
+          <!-- Seek Bar Row -->
+          <div class="mu-seek" style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 0;">
+            <span class="mu-time" id="timeElapsed" style="font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; min-width: 28px; text-align: left;">0:00</span>
+            <div class="mu-bar" style="flex: 1; height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; position: relative; cursor: pointer;">
+              <div class="mu-fill" id="seekFill" style="height: 100%; width: 0%; background: #fff; border-radius: 3px; transition: width 0.1s linear;"></div>
+              <div class="mu-thumb" id="seekThumb" style="position: absolute; top: 50%; left: 0%; transform: translate(-50%, -50%); width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); opacity: 1;"></div>
+            </div>
+            <span class="mu-time" id="timeTotal" style="font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right;">-0:00</span>
+          </div>
+
+          <!-- Controls Row -->
+          <div class="mu-controls" style="display: flex; justify-content: space-between; align-items: center; padding: 0; margin: 0; gap: 0;">
+            <button class="mu-btn" id="shuffleBtn" style="color: rgba(255,255,255,0.5);" title="Play in Notch PiP"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><rect x="12" y="12" width="8" height="8" rx="2" ry="2" fill="currentColor"></rect></svg></button>
+            
+            <div style="display: flex; align-items: center; gap: 24px;">
+              <button class="mu-btn skip" id="prevBtn" style="color: rgba(255,255,255,0.7);"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+              <button class="mu-btn play" id="playBtn" style="color: #fff;"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+              <button class="mu-btn skip" id="nextBtn" style="color: rgba(255,255,255,0.7);"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+            </div>
+            
+            <button class="mu-btn" id="queueBtn" style="color: rgba(255,255,255,0.5);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+          </div>
+        </div>
+      </div>
+
+        <!-- 🌟🌟🌟 PANEL: DO NOT DISTURB 🌟🌟🌟 -->
+        <div class="panel panel-pill" id="panelDnd">
+          <div class="pill-l">
+            <div class="dnd-icon-bg">
+              <svg class="dnd-icon-svg" viewBox="0 0 24 24" fill="white">
+                <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                <line x1="4" y1="4" x2="20" y2="20" stroke="white" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="pill-r">
+            <span class="pill-val red" id="dndText">Silent</span>
+          </div>
+        </div>
+
+        <!-- 🌟🌟🌟 PANEL: CHARGING/LOW BATT/REC/BT MOVED HERE FOR SPACE 🌟🌟🌟 -->
+      <div class="panel panel-pill" id="panelCharging">
+        <div class="pill-l"><span class="pill-label">Charging</span></div>
+        <div class="pill-r">
+          <span class="pill-val green" id="chargingPct">100%</span>
+          <svg class="pill-batt-svg" viewBox="0 0 24 12">
+            <rect x="1" y="1" width="20" height="10" rx="3" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" fill="none"/>
+            <rect id="chargingBattFill" x="2.5" y="2.5" width="15" height="7" rx="1.5" fill="#22c55e"/>
+            <path d="M11.6 3.1L8.9 6.7h1.8l-.7 2.5L13.4 5.5h-1.8z" fill="#0a0a0c"/>
+            <path d="M22 4v4a1 1 0 0 0 0 -4z" fill="rgba(255,255,255,0.4)"/>
+          </svg>
+        </div>
+      </div>
+      <div class="panel panel-pill" id="panelUnplugged">
+        <div class="pill-l"><span class="pill-label">On Battery</span></div>
+        <div class="pill-r">
+          <span class="pill-val" id="unpluggedPct">100%</span>
+          <svg class="pill-batt-svg" viewBox="0 0 24 12">
+            <rect x="1" y="1" width="20" height="10" rx="3" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" fill="none"/>
+            <rect id="unpluggedBattFill" x="2.5" y="2.5" width="15" height="7" rx="1.5" fill="#fff"/>
+            <path d="M22 4v4a1 1 0 0 0 0 -4z" fill="rgba(255,255,255,0.4)"/>
+          </svg>
+        </div>
+      </div>
+      <div class="panel panel-pill" id="panelLowBattery">
+        <div class="pill-l"><span class="pill-label">Low Battery</span></div>
+        <div class="pill-r">
+          <span class="pill-val red" id="lowBattPct">20%</span>
+          <svg class="pill-batt-svg" viewBox="0 0 24 12">
+            <rect x="1" y="1" width="20" height="10" rx="3" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" fill="none"/>
+            <rect id="lowBattFill" x="2.5" y="2.5" width="4" height="7" rx="1.5" fill="#ef4444"/>
+            <path d="M22 4v4a1 1 0 0 0 0 -4z" fill="rgba(255,255,255,0.4)"/>
+          </svg>
+        </div>
+      </div>
+      <!-- Picture-in-picture YouTube player. The iframe alone had no title,
+           channel, progress or controls — everything below is real chrome around it. -->
+      <!-- PiP: just the YouTube embed filling the notch, corners rounded. Its own
+           native controls handle everything; a close button fades in on hover. -->
+      <div class="panel panel-video" id="panelVideo">
+        <div class="pip-screen">
+          <iframe id="mainYtIframe" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+        <div class="pip-loading" id="pipLoading"><span class="pip-spinner"></span></div>
+        <button class="pip-close-float" id="closeVideoBtn" type="button" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="panel panel-pill" id="panelTimer" style="display: none; align-items: center; justify-content: space-between; padding: 0 16px; width: 100%; height: 100%; box-sizing: border-box;">
+        <div class="timer-left" style="display: flex; gap: 10px; align-items: center;">
+          <button id="timerPauseBtn" style="width: 30px; height: 30px; border-radius: 50%; background: rgba(249, 115, 22, 0.2); border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; outline: none; transition: background 0.1s;">
+            <svg id="timerPauseIcon" width="12" height="12" viewBox="0 0 24 24" fill="#f97316"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+          </button>
+          <button id="timerCancelBtn" style="width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.15); border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; outline: none; transition: background 0.1s;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        
+        <div class="timer-right" style="display: flex; align-items: center; gap: 6px;">
+          <span id="timerLabel" style="font-weight: 500; font-size: 13px; color: #f97316;">Timer</span>
+          <span id="timerText" style="font-weight: 400; font-size: 22px; font-variant-numeric: tabular-nums; color: #f97316; margin-top: -2px; white-space: nowrap;">0:00</span>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: MESSAGE MINI ═══ -->
+      <div class="panel panel-msg-mini" id="panelMsgMini">
+        <div class="msg-avatar-wrapper">
+          <span class="msg-avatar-initials"></span>
+          <img alt="" class="msg-avatar" />
+          <div class="msg-app-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="#fff"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
+        </div>
+        <div class="msg-mini-info">
+          <div class="msg-mini-head">
+            <span class="msg-name"></span>
+            <span class="msg-time">now</span>
+          </div>
+          <span class="msg-text"></span>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: MESSAGE EXPANDED ═══ -->
+      <div class="panel panel-msg-expanded" id="panelMsgExpanded">
+        <div class="msg-exp-top">
+          <div class="msg-avatar-wrapper">
+            <span class="msg-avatar-initials"></span>
+            <img alt="" class="msg-avatar" />
+          </div>
+          <div class="msg-exp-info">
+            <div class="msg-exp-header">
+              <span class="msg-name">John Apple</span>
+              <div class="msg-app-icon-small"><svg width="10" height="10" viewBox="0 0 24 24" fill="#fff"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
+            </div>
+            <span class="msg-exp-text">Hey man thanks for having me over for dinner. I had a great time. Maybe we can hang next week as well. We could go grab a bite and see the new scream movie if you want to? Let me know when your free. ✌😊</span>
+          </div>
+        </div>
+        <div class="msg-attach-chip" id="msgAttachChip">
+          <img id="msgAttachThumb" alt="" />
+          <span id="msgAttachName"></span>
+          <span class="msg-attach-x" id="msgAttachRemove">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </span>
+        </div>
+        <div class="msg-reply-status" id="msgReplyStatus"></div>
+        <div class="msg-reply-bar">
+          <button class="msg-reply-attach" id="msgReplyAttach">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <input type="text" placeholder="Reply..." class="msg-reply-input" id="msgReplyInput" />
+          <button class="msg-reply-send" id="msgReplySendBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+        </div>
+      
+      <!-- ═══ PANEL: STARTUP ═══ -->
+      <div class="panel panel-startup" id="panelStartup" style="display: none; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden;">
+        <!-- Intro Image -->
+        <div id="startupIntro" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.8s ease;">
+          <img id="introImage" src="../assets/intro-banner.png" style="width: 100%; height: 100%; object-fit: cover;" />
+        </div>
+        
+        <!-- Hello Lottie -->
+        <div id="startupHello" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.5s ease; pointer-events: none;">
+          <div id="lottieContainer" style="width: 100%; height: 100%; transform: scale(2.2); transform-origin: center;"></div>
+        </div>
+      </div>
+      
+      <!-- ═══ PANEL: UNREAD MESSAGES ═══ -->
+      <div class="panel panel-unreads" id="panelUnreads" style="display: none; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; padding: 10px;">
+        <div style="width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; height: 100%;">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 2px;">
+            <span style="font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.08em;">Messages</span>
+            <div class="unreads-dots" id="unreadsDots"></div>
+          </div>
+          <div class="unreads-carousel clickable" id="unreadsCarousel">
+            <div class="unreads-viewport" id="unreadsViewport">
+              <div class="unreads-track" id="unreadsTrack"></div>
+            </div>
+          </div>
+          <div id="unreadsEmptyState" style="display: none; color: rgba(255,255,255,0.3); font-size: 11px; font-weight: 500; text-align: center; padding: 8px 0;">No unread messages ✨</div>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <!-- Sub-notch (island sibling for music) -->
+
+  <!-- External scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
+
+
+

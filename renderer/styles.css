@@ -1,0 +1,1599 @@
+/* ═══════════════════════════════════════
+   Dynamic Notch — Flush Top Anchored
+   ═══════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#000000; /* True OLED black */
+  --green:#22c55e;--red:#ef4444;--blue:#60a5fa;
+  --eq:#1DB954;
+  --txt:#fff;--dim:rgba(255,255,255,.45);--faint:rgba(255,255,255,.18);
+  /* Fluid spring transition params */
+  --spring:cubic-bezier(0.16, 1, 0.3, 1);
+  --ease:cubic-bezier(0.25, 1, 0.5, 1);
+}
+html, body {
+  font-family:'Segoe UI Variable', 'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;
+  background:transparent;overflow:hidden;
+  user-select:none;-webkit-app-region:no-drag;
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar { display: none !important; }
+
+.notch{
+  position:fixed;top:0;left:50%;transform:translateX(-50%);
+  background:var(--bg);
+  /* Flush top, much deeper curved bottom for the 'stretched' look from screenshot */
+  border-radius:0 0 32px 32px;
+  transition:width .5s var(--spring),height .5s var(--spring),border-radius .5s var(--spring),transform .5s var(--spring),opacity .45s ease;
+  /* Removed strong outer stroke for seamless blend with physical bezel */
+  box-shadow: none;
+  cursor:pointer;will-change:width,height;
+  z-index:101;
+}
+
+.notch::before, .notch::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 17px;
+  height: 16px;
+  pointer-events: none;
+}
+.notch::before {
+  left: -16px;
+  background: radial-gradient(circle at 0 100%, transparent 16px, var(--bg) 16.2px);
+}
+.notch::after {
+  right: -16px;
+  background: radial-gradient(circle at 100% 100%, transparent 16px, var(--bg) 16.2px);
+}
+
+/* Removed old :has based sizing for gradients */
+
+/* sizes */
+/* Base idle size - stretched out */
+.notch.collapsed{width:300px;height:40px;border-radius:0 0 16px 16px}
+.notch.collapsed[data-state="music"]{width:360px; transform: translateX(-50%)}
+.notch.collapsed[data-state="battery"]{width:320px}
+
+/* Expanded states */
+.notch.expanded{cursor:default}
+.notch.collapsed[data-state="timer"]{width:110px}
+/* Video lives in a proper notch shell — flush square top with the concave side
+   wings, deeply curved bottom: the same silhouette as the idle notch, sized 16:9.
+   (Wings are deliberately KEPT here, unlike the old detached-card look.) */
+.notch.expanded[data-state="video"]{width:392px;height:230px;border-radius:0 0 24px 24px;background:#000}
+.notch.expanded[data-state="video"] #panelVideo{display:block;opacity:1;}
+/* ═══ PiP VIDEO PLAYER ═══
+   Just the YouTube embed filling the notch, corners rounded. Its native controls
+   (play, scrub, time, volume, captions, quality, fullscreen) do everything; we
+   only add a loading veil and a hover-in close button. */
+.panel-video{
+  width:100%;height:100%;display:none;opacity:0;position:relative;
+  transition:opacity .3s ease;box-sizing:border-box;
+  /* The panel IS the black bezel; the rounded screen is inset inside it. */
+  background:#000;border-radius:0 0 24px 24px;
+}
+/* The actual rounded video "screen". The bezel is the inset gap around it. */
+.pip-screen{
+  position:absolute;inset:7px;border-radius:11px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(0,0,0,0.85),0 2px 8px rgba(0,0,0,0.5);
+  z-index:0;
+  /* Chromium composites the cross-origin YouTube video on its own GPU layer that
+     border-radius + overflow alone can't reach — the player kept square corners.
+     A solid mask (fully opaque, so no visual change) forces THIS wrapper onto its
+     own composited surface that clips the video to the rounded rect. translateZ
+     is a second belt to guarantee the compositing promotion. */
+  -webkit-mask-image: radial-gradient(#fff, #fff);
+          mask-image: radial-gradient(#fff, #fff);
+  transform: translateZ(0);
+}
+.pip-screen iframe{
+  width:100%;height:100%;border:none;display:block;
+}
+.pip-loading{
+  position:absolute;inset:7px;border-radius:11px;z-index:2;
+  display:flex;align-items:center;justify-content:center;
+  background:#000;transition:opacity .25s ease;
+}
+.pip-loading.hidden{opacity:0;pointer-events:none;}
+.pip-spinner{
+  width:26px;height:26px;border-radius:50%;
+  border:3px solid rgba(255,255,255,0.18);border-top-color:#f00;
+  animation:pipSpin .8s linear infinite;
+}
+@keyframes pipSpin{to{transform:rotate(360deg);}}
+.pip-close-float{
+  position:absolute;top:16px;right:16px;width:24px;height:24px;padding:0;border:none;
+  border-radius:50%;background:rgba(0,0,0,0.55);color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;z-index:3;
+  opacity:0;transition:opacity .18s ease,background .15s ease;
+}
+.pip-close-float svg{width:14px;height:14px;}
+.pip-close-float:hover{background:#e0392b;}
+.panel-video:hover .pip-close-float{opacity:1;}
+.yt-play-btn:hover, .yt-pip-btn:hover {
+  background: rgba(255, 255, 255, 0.4) !important;
+}
+.notch.expanded[data-state="idle"]{width:820px;height:195px;border-radius:0 0 24px 24px}
+.notch.expanded[data-state="hover"]{width:240px;height:64px;border-radius:0 0 24px 24px}
+.notch.expanded[data-state="file-tray"]{width:560px;height:195px;border-radius:0 0 24px 24px}
+.notch.expanded[data-state="charging"],
+.notch.expanded[data-state="unplugged"],
+.notch.expanded[data-state="low-battery"]{width:320px;height:52px;border-radius:0 0 22px 22px}
+.pill-icon{flex:0 0 auto}
+.notch.expanded[data-state="recording"]{width:260px;height:52px;border-radius:0 0 22px 22px}
+.notch.expanded[data-state="timer"]{width:210px;height:52px;border-radius:0 0 22px 22px}
+/* "Time's up" needs more room than a countdown: widen and drop the "Timer"
+   label, otherwise the text wraps over the buttons. */
+.notch.alarm.expanded[data-state="timer"]{width:250px}
+.notch.alarm #timerLabel{display:none}
+.notch.alarm #timerText{font-size:20px;font-weight:600}
+/* Pull the text in off the right edge — the pill is space-between, so without
+   this "Time's up" sits hard against the notch corner. */
+.notch.alarm .timer-right{margin-right:30px}
+.notch.expanded[data-state="dnd"]{width:160px;height:52px;border-radius:0 0 22px 22px}
+/* Media player - compact standalone island mode */
+.notch.expanded[data-state="music"]{width:370px;height:140px;border-radius:0 0 32px 32px}
+.notch.expanded.forced-full{width:820px !important;height:460px !important;border-radius:0 0 32px 32px !important}
+
+/* ═══ COLLAPSED BAR ═══ */
+.collapsed-view{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;height:38px;
+  transition:all .2s ease;
+}
+.notch[data-state="music"] .collapsed-view{padding-left:10px}
+.notch.expanded .collapsed-view{opacity:0;pointer-events:none;position:absolute}
+/* Pre-startup: keep the notch fully invisible until the startup sequence has
+   the intro banner composed, then it fades in. This kills the empty black notch
+   that used to flash before the animation (the bare collapsed pill on first
+   paint, plus the banner before its image loaded). */
+.notch.boot{opacity:0}
+.notch.boot .collapsed-view{display:none}
+/* The startup banner drives its own reveal — don't also run the panel slide. */
+.panel-startup{animation:none !important}
+
+.c-left,.c-right{display:flex;align-items:center;gap:5px}
+.c-center{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px}
+.c-date{display:none;font-size:12px;font-weight:600;color:var(--txt);white-space:nowrap}
+.notch[data-state="idle"] .c-date{display:block}
+
+.c-time-wrap{display:flex;align-items:baseline;gap:2px}
+.c-time{font-size:14px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+.c-period{font-size:10px;font-weight:600;color:var(--dim)}
+
+.c-album-img{width:22px;height:22px;border-radius:5px;object-fit:cover;display:none;margin-right:2px}
+.c-song{font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;display:none;letter-spacing:-0.01em}
+.c-batt{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--txt);margin-left:4px}
+.c-batt.low{color:var(--red)}
+.c-batt.charging{color:var(--green)}
+
+.notch[data-state="music"] .c-song,
+.notch[data-state="music"] .c-album-img{display:block !important}
+
+.c-dl-name{font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:none;letter-spacing:-0.01em}
+.notch[data-state="download"] .c-dl-name{display:block !important}
+
+/* Animation on the containers for smoother reveal */
+.notch[data-state="music"] .c-left,
+.notch[data-state="music"] .c-right {
+  animation: fadeIn .3s var(--ease) forwards;
+}
+.notch[data-state="music"] .c-center {
+  animation: fadeInCenter .3s var(--ease) forwards;
+}
+
+.notch[data-state="music"] .c-time-wrap,
+.notch[data-state="timer"] .c-time-wrap{display:none}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeInCenter{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+.c-eq{display:flex;align-items:flex-end;gap:2px;height:14px;display:none}
+.notch[data-state="music"] .c-eq{display:flex}
+.c-eq span{width:3px;border-radius:1.5px;background:var(--eq);height:3px;opacity:.85}
+
+.c-rec{display:none;align-items:center;gap:5px}
+.notch[data-state="recording"] .c-rec{display:flex}
+.notch[data-state="timer"] .c-timer{display:flex}
+.rec-dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 5px rgba(239,68,68,.5);animation:pulse 1s ease-in-out infinite}
+.c-rec span{font-size:11px;font-weight:600;color:var(--red);font-variant-numeric:tabular-nums}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* Circular progress ring — shared by the collapsed download indicator. */
+.ring-bg{fill:none;stroke:rgba(255,255,255,.1);stroke-width:3}
+.ring-fill{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .6s ease}
+/* Was 'Inter' — a whole Google Fonts request for this one numeral. */
+.ring-text{fill:#fff;font-size:11px;font-weight:700}
+
+.c-batt{display:none;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--txt)}
+.notch[data-state="idle"] .c-batt, .notch[data-state="battery"] .c-batt{display:flex}
+.c-batt.charging{color:var(--green)}
+.c-batt.low{color:var(--red)}
+.c-batt.saver{color:#fbbf24}
+
+.notch[data-state="recording"] .c-time,
+.notch[data-state="recording"] .c-period,
+.notch[data-state="battery"] .c-time,
+.notch[data-state="battery"] .c-period{display:none}
+
+/* ═══ PANELS (shared) ═══ */
+.panel{
+  display:none;opacity:0;pointer-events:none;
+  transition:opacity .35s var(--ease) .12s;
+  position:absolute;inset:0;
+  border-radius:inherit;overflow:hidden;
+}
+/* Clean reveal: whenever a panel flips from display:none to shown, it eases up
+   and fades in behind the notch's spring resize. Hidden panels are display:none
+   so the animation stays inert until they actually appear — no need to reset it
+   on every per-state show rule. Runs fresh on panel-to-panel switches too. */
+.notch.expanded .panel{pointer-events:all;animation:panelIn .45s var(--spring) both}
+/* An outgoing panel gets out of the way fast — sharing the incoming panel's
+   350ms/120ms-delay fade left both stacked on screen for the whole resize. */
+.panel.leaving{transition:opacity .11s linear;animation:none}
+@keyframes panelIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+/* While the notch springs into/out of the wide music dashboard, keep every panel
+   hidden so the full-width layout doesn't reflow-stretch inside the still-narrow
+   notch. JS removes .resizing-full once the resize settles; the active panel
+   (inline opacity:1) then fades in cleanly at the correct size. */
+.notch.resizing-full .panel{opacity:0 !important;animation:none !important}
+/* Video panel rules moved to top */
+.notch.expanded[data-state="idle"] .panel-idle,
+.notch.expanded[data-state="music"] .panel-idle,
+.notch.expanded[data-state="hover"] .panel-hover,
+.notch.expanded[data-state="recording"] #panelRecording,
+.notch.expanded[data-state="timer"] #panelTimer,
+.notch.expanded[data-state="charging"] #panelCharging,
+.notch.expanded[data-state="unplugged"] #panelUnplugged,
+.notch.expanded[data-state="dnd"] #panelDnd,
+.notch.expanded[data-state="file-tray"] #panelFileTray,
+.notch.expanded[data-state="low-battery"] #panelLowBattery{display:flex;opacity:1}
+
+/* ─── PILL (shared for charging/low-batt/rec/bt) ─── */
+.panel-pill{
+  align-items:center;justify-content:space-between;padding:0 20px;
+}
+.pill-l,.pill-r{display:flex;align-items:center;gap:10px}
+.pill-label{color:#fff;font-size:13px;font-weight:600}
+/* Needs an explicit colour: without one it inherits black and vanishes against
+   the notch — only the .green/.red variants were ever visible. */
+.pill-val{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:#fff;line-height:1}
+.pill-val.green{color:var(--green)}
+.pill-val.red{color:var(--red)}
+.pill-batt-svg{width:24px;height:12px;display:block;flex:0 0 auto}
+
+/* Battery pills read as one centred unit rather than pinned to both edges. */
+#panelCharging,#panelUnplugged{justify-content:center;gap:10px}
+.pill-icon{flex-shrink:0}
+
+/* DND */
+.dnd-icon-bg { width:24px; height:24px; background:var(--red); border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.dnd-icon-svg { width:14px; height:14px; }
+
+.pill-wave{display:flex;align-items:center;gap:2px;height:16px}
+.wb{width:2px;background:var(--red);border-radius:1px;height:4px;animation:wv .4s ease-in-out infinite alternate}
+.wb:nth-child(1){animation-delay:0s}.wb:nth-child(2){animation-delay:.1s}
+.wb:nth-child(3){animation-delay:.2s}.wb:nth-child(4){animation-delay:.1s}.wb:nth-child(5){animation-delay:0s}
+@keyframes wv{0%{height:4px}100%{height:16px}}
+
+/* ─── DASHBOARD ICON RAIL ─── */
+.dash-rail{
+  position:absolute;left:10px;top:10px;z-index:6;
+  display:flex;flex-direction:column;gap:5px;align-items:flex-start
+}
+/* The rail precedes .dash in the markup, so hovering it can slide the
+   dashboard — calendar and Quick Start included — clear of the open pill.
+   The shift rides the same spring as the pill so they move as one gesture.
+   (The transition itself lives on the .dash rule further down — that rule also
+   sets `transition`, and would otherwise overwrite it.) */
+.dash-rail:hover ~ .dash{padding-left:112px}
+.rail-item{
+  display:flex;align-items:center;height:30px;width:30px;flex:0 0 auto;
+  border-radius:15px;overflow:hidden;cursor:pointer;
+  background:#fff;color:#0a0a0c;
+  box-shadow:0 1px 4px rgba(0,0,0,0.3);
+  /* One curve for the slide, a quicker one for the lift, so an item that is
+     collapsing and one that is opening stay in step. */
+  transition:width .32s var(--spring), box-shadow .22s var(--ease)
+}
+.rail-ico{
+  width:30px;height:30px;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center
+}
+.rail-label{
+  white-space:nowrap;font-size:12.5px;font-weight:600;letter-spacing:-0.01em;
+  color:#0a0a0c;opacity:0;transform:translateX(-6px);padding-right:11px;
+  transition:opacity .14s var(--ease), transform .28s var(--spring)
+}
+/* Only the item under the cursor opens; moving to the next one collapses the
+   previous through the same curve, so the two motions read as one handoff. */
+.rail-item:hover{width:95px;box-shadow:0 3px 12px rgba(0,0,0,0.45)}
+.rail-item:hover .rail-label{opacity:1;transform:none;transition-delay:.07s}
+
+/* ─── CAMERA ─── */
+.notch.expanded[data-state="camera"]{width:452px;height:312px;border-radius:0 0 28px 28px}
+.notch.expanded[data-state="camera"] #panelCamera{display:flex;opacity:1}
+/* Bezel: the black padding around the inset, rounded video feed frames the
+   image so it reads like a device screen rather than filling the notch. */
+.panel-camera{
+  align-items:center;justify-content:center;overflow:hidden;position:relative;
+  background:#000;padding:14px;box-sizing:border-box;
+}
+/* The frame clips the video (including when zoomed) to the rounded inset, so
+   the black bezel padding is ALWAYS preserved no matter the zoom level.
+   Bottom radius is concentric with the notch: outer 28px − 14px bezel = 14px,
+   so the inner curve nests perfectly inside the notch's bottom corners. */
+.cam-frame{
+  position:relative;width:100%;height:100%;border-radius:10px 10px 14px 14px;
+  overflow:hidden;
+  background:#111;box-shadow:0 0 0 1px rgba(255,255,255,0.06), 0 6px 18px rgba(0,0,0,0.5);
+}
+#camVideo{
+  width:100%;height:100%;object-fit:cover;
+  transform:scaleX(-1); /* mirror like a selfie / Photo Booth */
+  transform-origin:center center;
+  /* Hidden until the stream is actually playing so no pre-stream flash/garbage
+     shows during load — the black bezel is all that's visible while loading. */
+  opacity:0;transition:opacity .3s ease, transform .09s ease-out;
+}
+.panel-camera.cam-ready #camVideo{opacity:1}
+/* Soft loading shimmer inside the frame while the stream spins up. */
+.cam-loading{
+  position:absolute;inset:0;background:#111;
+  display:flex;align-items:center;justify-content:center;
+}
+.panel-camera.cam-ready .cam-loading,
+.panel-camera.cam-failed .cam-loading{display:none}
+.cam-spinner{
+  width:26px;height:26px;border-radius:50%;
+  border:3px solid rgba(255,255,255,0.15);border-top-color:rgba(255,255,255,0.7);
+  animation:cam-spin .8s linear infinite;
+}
+@keyframes cam-spin{to{transform:rotate(360deg)}}
+.cam-error{
+  position:absolute;inset:14px;display:none;align-items:center;justify-content:center;
+  color:rgba(255,255,255,0.75);font-size:13px;font-weight:600;text-align:center;padding:0 24px;
+  border-radius:10px 10px 14px 14px;background:#111;z-index:1;
+}
+.panel-camera.cam-failed .cam-error{display:flex}
+.panel-camera.cam-failed #camVideo{display:none}
+.cam-close{
+  position:absolute;top:22px;right:22px;width:28px;height:28px;border-radius:50%;
+  background:rgba(0,0,0,0.55);color:#fff;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;opacity:0;transition:opacity .2s ease;z-index:2;
+}
+.panel-camera:hover .cam-close{opacity:1}
+.cam-close:hover{background:rgba(0,0,0,0.8)}
+
+/* ─── TASKS ─── */
+/* Height is set inline by layoutTasksPanel() so the notch hugs the task count. */
+.notch.expanded[data-state="tasks"]{width:420px;height:118px;border-radius:0 0 28px 28px}
+.notch.expanded[data-state="tasks"] #panelTasks{display:flex;opacity:1}
+.panel-tasks{
+  flex-direction:column;padding:14px 16px 12px;box-sizing:border-box;
+  pointer-events:auto;
+}
+
+/* Entry morph: the panel settles into place as the notch finishes resizing,
+   so it reads as one motion rather than a cut. */
+#panelTasks,#panelTimerSetup{
+  transform:translateY(7px) scale(.98);
+  transition:opacity .26s var(--ease) .1s, transform .38s var(--spring) .06s
+}
+#panelTasks.shown,#panelTimerSetup.shown{transform:none}
+#panelTasks.leaving,#panelTimerSetup.leaving{
+  transition:opacity .11s linear, transform .11s linear;
+  transform:translateY(-4px) scale(.99)
+}
+.tasks-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:0 0 auto}
+.tasks-title{font-size:15px;font-weight:700;color:#fff;letter-spacing:-0.01em}
+.tasks-count{font-size:12px;font-weight:600;color:rgba(255,255,255,0.4)}
+.tasks-close{
+  margin-left:auto;width:22px;height:22px;border-radius:50%;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.6);transition:background .15s ease
+}
+.tasks-close:hover{background:rgba(255,255,255,0.18);color:#fff}
+.tasks-list{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:2px;min-height:0}
+.tasks-list::-webkit-scrollbar{width:5px}
+.tasks-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:3px}
+
+/* ─── Checklist rows, after Apple Notes ───
+   No card behind each row and no separate entry field: the rows sit directly
+   on the panel like lines of a note, and every one is editable in place.
+   Fixed row height keeps layoutTasksPanel()'s height math exact. */
+.task-row{
+  display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:8px;
+  height:30px;box-sizing:border-box;flex:0 0 auto;
+  background:transparent;transition:background .15s ease
+}
+.task-row:hover{background:rgba(255,255,255,0.05)}
+.task-check{
+  width:17px;height:17px;flex:0 0 auto;border-radius:50%;cursor:pointer;padding:0;
+  border:1.6px solid rgba(255,255,255,0.42);background:transparent;
+  color:#fff;display:flex;align-items:center;justify-content:center;
+  transition:background .18s var(--ease), border-color .18s var(--ease), transform .18s var(--spring)
+}
+.task-check svg{width:10px;height:10px;opacity:0;transform:scale(.6);transition:opacity .16s ease, transform .22s var(--spring)}
+.task-check:hover{border-color:rgba(255,255,255,0.7)}
+/* Filled amber circle with a white tick — the checked state in Notes. */
+.task-row.done .task-check{background:#ffb340;border-color:#ffb340}
+.task-row.done .task-check svg{opacity:1;transform:scale(1)}
+.task-text{
+  flex:1;min-width:0;border:none;outline:none;background:transparent;padding:0;
+  font-family:inherit;font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.92);
+  text-overflow:ellipsis;
+  transition:color .2s ease
+}
+.task-text::placeholder{color:rgba(255,255,255,0.3);font-weight:400}
+.task-row.done .task-text{color:rgba(255,255,255,0.34);text-decoration:line-through}
+.task-del{
+  width:18px;height:18px;flex:0 0 auto;border:none;border-radius:50%;cursor:pointer;padding:0;
+  opacity:0;background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  color:rgba(255,255,255,0.5);transition:opacity .15s ease,color .15s ease
+}
+.task-del svg{width:12px;height:12px}
+.task-row:hover .task-del{opacity:1}
+.task-del:hover{color:var(--red)}
+/* The trailing empty line: a hollow circle and a caret, nothing to click. */
+.task-draft .task-check{border-style:dashed;border-color:rgba(255,255,255,0.28);cursor:text}
+.task-draft:hover{background:transparent}
+
+/* ─── TIMER SETUP (wheel picker) ─── */
+.notch.expanded[data-state="timer-setup"]{width:420px;height:264px;border-radius:0 0 28px 28px}
+.notch.expanded[data-state="timer-setup"] #panelTimerSetup{display:flex;opacity:1}
+.panel-timer-setup{
+  flex-direction:column;align-items:center;justify-content:center;
+  padding:10px 16px 12px;box-sizing:border-box;pointer-events:auto
+}
+.tp-wrap{
+  position:relative;display:flex;justify-content:center;
+  height:180px;width:100%;overflow:hidden;flex:0 0 auto
+}
+/* The selection pill sits behind the middle row, mirroring the iOS picker. */
+.tp-highlight{
+  position:absolute;left:8px;right:8px;top:72px;height:36px;
+  border-radius:10px;background:rgba(255,255,255,0.09);pointer-events:none
+}
+.tp-col{
+  position:relative;width:112px;height:180px;overflow-y:scroll;
+  scroll-snap-type:y mandatory;scrollbar-width:none;
+  /* Fade the rows furthest from the selection, like a physical wheel. */
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 26%,#000 74%,transparent);
+          mask-image:linear-gradient(to bottom,transparent,#000 26%,#000 74%,transparent)
+}
+.tp-col::-webkit-scrollbar{display:none}
+/* Unit label ("hours"/"min"/"sec") pinned to the selected row, not scrolling. */
+.tp-col::after{
+  content:attr(data-unit);position:absolute;pointer-events:none;
+  left:50%;top:50%;transform:translateY(-50%);margin-left:7px;
+  font-size:15px;font-weight:600;color:#fff;white-space:nowrap
+}
+.tp-items{padding:72px 0}
+.tp-item{
+  height:36px;display:flex;align-items:center;justify-content:flex-end;
+  /* Number ends left of centre, label starts right of it — 9px of air between. */
+  padding-right:calc(50% + 2px);scroll-snap-align:center;
+  font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;
+  color:rgba(255,255,255,0.28);transition:color .15s ease
+}
+.tp-item.sel{color:#fff}
+.tp-actions{display:flex;justify-content:center;margin-top:6px;flex:0 0 auto;width:100%}
+.tp-start{
+  border:none;border-radius:999px;height:36px;width:200px;cursor:pointer;padding:0;
+  background:#007aff;color:#fff;font-family:inherit;font-size:15px;font-weight:600;
+  letter-spacing:-0.01em;transition:background .15s ease,opacity .15s ease
+}
+.tp-start:hover{background:#1a88ff}
+.tp-start:active{background:#0069d9}
+.tp-start:disabled{background:#007aff;opacity:0.35;cursor:default}
+.tp-close{
+  position:absolute;top:12px;right:14px;width:24px;height:24px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;
+  background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.6);transition:background .15s ease
+}
+.tp-close:hover{background:rgba(255,255,255,0.18);color:#fff}
+
+/* Collapsed timer pill (shown by the [data-state="timer"] rule above) */
+.c-timer{display:none;align-items:center;gap:6px;color:#f97316}
+
+/* ─── HOVER TOGGLES ─── */
+.panel-hover{align-items:center;justify-content:center}
+.hover-toggles{display:flex;gap:24px;align-items:center}
+.ht-btn{
+  width:44px;height:44px;border-radius:14px;
+  background:rgba(255,255,255,0.08); /* slight grey bg */
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+  color:rgba(255,255,255,0.8);
+  border: 1px solid rgba(255,255,255,0.05); /* subtle border */
+}
+.ht-btn:hover{background:rgba(255,255,255,0.15);color:#fff;transform:scale(1.05)}
+.ht-btn:active{transform:scale(0.95)}
+.ht-icon{transition:color 0.2s}
+.ht-icon.mic-on{color:var(--green)}
+.ht-icon.mic-off{color:var(--red)}
+.ht-icon.cam-on{color:var(--green)}
+.ht-icon.cam-off{color:var(--red)}
+
+/* ─── SLIDER (VOL/BRIGHT) — single rounded bar + value ─── */
+/* This is a transient HUD, so it overrides the notch's default .45s spring and
+   the panel's delayed .35s fade — those made every volume/brightness press take
+   ~500ms to fully appear. A short ease-out reads as instant but still fluid. */
+.notch.expanded[data-state="slider"]{
+  width:300px;height:52px;border-radius:0 0 22px 22px;
+  transition:width .2s var(--ease), height .2s var(--ease), border-radius .2s var(--ease);
+}
+.notch.expanded[data-state="slider"] #panelSlider{display:flex;opacity:1}
+#panelSlider{transition:opacity .12s var(--ease)}
+.panel-slider{
+  align-items:center;justify-content:flex-start;padding:0 18px;gap:13px;
+}
+.slider-icon{
+  color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.slider-bar-container{
+  flex:1;display:flex;align-items:center;cursor:pointer;height:20px;
+}
+.slider-track{
+  position:relative;width:100%;height:7px;background:rgba(255,255,255,0.22);
+  border-radius:99px;overflow:hidden;
+}
+/* GPU-composited fill: full-width element scaled from the left. The track's
+   overflow:hidden + border-radius gives the rounded ends, so scaleX never
+   distorts the corners. transition is short + eased for fluid, responsive
+   motion under rapid volume/brightness changes. */
+.slider-fill{
+  position:absolute;left:0;top:0;height:100%;width:100%;background:#fff;
+  transform:scaleX(0);transform-origin:left center;
+  transition:transform .1s cubic-bezier(0.33, 1, 0.68, 1);
+  will-change:transform;
+}
+.slider-num{
+  color:#fff;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;
+  flex-shrink:0;min-width:24px;text-align:right;line-height:1;
+}
+/* legacy dash styles (unused, kept harmless) */
+.slider-dashes{display:none}
+.slider-dash{
+  flex:1;height:10px;background:rgba(255,255,255,0.2);border-radius:1px;
+}
+.slider-dash.active{
+  background:#fff;
+}
+
+/* ─── DOWNLOAD (compact, collapsed-pill only — never expands the notch) ─── */
+.c-dl{display:none;position:relative;width:22px;height:22px;flex-shrink:0;align-items:center;justify-content:center}
+.c-dl-ring{width:100%;height:100%}
+.dl-ring-fill{stroke:#0a84ff;transition:stroke-dashoffset .3s ease;transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)}
+/* No known total (external browser download) → clean spinning arc. */
+.dl-ring-fill.indeterminate{stroke-dasharray:35 60 !important;animation:dl-ring-spin .9s linear infinite}
+@keyframes dl-ring-spin{to{transform:rotate(360deg)}}
+.c-dl-check{position:absolute;inset:0;margin:auto}
+.notch[data-state="download"] .c-dl{display:flex}
+/* During a download the pill shows only the file name + this indicator. */
+.notch[data-state="download"] .c-time-wrap,
+.notch[data-state="download"] #cBattery,
+.notch[data-state="download"] .c-eq{display:none !important}
+
+.dl-check-anim{
+  stroke-dasharray:24;stroke-dashoffset:24;
+  animation:dl-draw-check .35s ease-out forwards;
+}
+@keyframes dl-draw-check{to{stroke-dashoffset:0}}
+
+/* ═══ DASHBOARD (idle) ═══ */
+.panel-idle{background:var(--bg)}
+/* Resting padding clears the collapsed rail; the extra room for an open pill
+   is added only on hover — see the .dash-rail:hover rule. */
+.dash{padding:16px 6px 16px 48px;display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;color:#fff;
+  opacity:0;transition:opacity .5s ease .1s, padding-left .34s var(--spring);
+}
+.notch.expanded .panel-idle .dash{opacity:1}
+.hidden{display:none !important}
+
+.dash-header{
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;
+}
+/* Quickshare (file-tray) layout overrides */
+.notch[data-state="file-tray"] .dash-header-left {
+  flex: 0 0 200px !important;
+}
+.notch[data-state="file-tray"] #bigTime {
+  margin-left: 90px !important;
+}
+.notch[data-state="file-tray"] #bigDate {
+  margin-left: 70px !important;
+}
+
+.dash-icons {
+  display:flex;gap:16px;color:rgba(255,255,255,0.7);
+}
+.dash-icons svg {
+  cursor: pointer;
+  transition: color 0.2s, transform 0.2s;
+}
+.dash-icons svg:hover {
+  color: #fff;
+  transform: scale(1.1);
+}
+.dash-battery {
+  display:flex;align-items:center;font-size:12px;font-weight:600;color:#fff;
+}
+
+.dash-main{display:flex;flex:1;min-height:0;padding-left:4px;}
+
+.dash-sep{width:1px;background:linear-gradient(to bottom, transparent, rgba(255,255,255,0.1) 20%, rgba(255,255,255,0.1) 80%, transparent);margin:0 8px;align-self:stretch}
+
+/* music col */
+.dash-music{
+  flex:1.0 !important;min-width:0;overflow:hidden;
+  display:flex;flex-direction:row;gap:10px;align-items:center;padding:4px 8px 4px 0 !important;
+  border-right:1px solid rgba(255,255,255,.05);
+}
+.dash-music-details{overflow:hidden;}
+.dash-art{position:relative;width:64px;height:64px;border-radius:14px;overflow:hidden;background:#1a1a2e;flex-shrink:0}
+.dash-art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;display:none;z-index:2}
+.dash-art-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#6C5CE7,#a29bfe);opacity:0.6;font-size:24px;color:rgba(255,255,255,0.8)}
+.dash-app-icon{
+  position:absolute;bottom:-4px;right:-4px;width:24px;height:24px;
+  background:linear-gradient(135deg,#ff2d55,#ff3b30);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  z-index:3;box-shadow:0 2px 8px rgba(0,0,0,0.5);
+  border:2px solid #000;
+}
+.dash-app-icon svg{width:12px;height:12px}
+.dash-meta{display:flex;flex-direction:column;justify-content:center;min-width:0;}
+.dash-title{font-size:16px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.dash-artist{font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-album{display:none}
+
+/* ─── Scrolling song titles (marquee) ───
+   When a title is too long for its box it eases left to reveal the end, holds,
+   then eases back — instead of a static ellipsis. Only applied (via .mq-scroll,
+   added by JS) when the text actually overflows; short titles stay put. The
+   inner span is what moves; the container already clips with overflow:hidden. */
+/* contain:paint forces the box to clip its own painting on the compositor.
+   Without it, the .mq-inner (will-change:transform, so it's a composited layer)
+   can render past the overflow:hidden edge mid-scroll — the title "glitching
+   outside the box" when the notch expands. Paint containment nails it to the box. */
+.mq{overflow:hidden;white-space:nowrap;contain:paint}
+.mq-inner{display:inline-block;white-space:nowrap;max-width:none}
+.mq.mq-scroll .mq-inner{animation:mqScroll var(--mq-dur,10s) ease-in-out infinite;will-change:transform}
+/* Only while it's actually scrolling, feather the box edges so the text fades
+   in/out at the sides instead of hard-clipping against the notch. */
+.mq.mq-scroll{
+  -webkit-mask-image:linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image:linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+@keyframes mqScroll{
+  0%,12%   {transform:translateX(0)}
+  46%,58%  {transform:translateX(var(--mq-shift,0))}
+  92%,100% {transform:translateX(0)}
+}
+.dash-ctrls{display:flex;align-items:center;gap:16px;margin-top:6px}
+
+/* calendar col - compact */
+.dash-cal{flex:none !important;width:280px !important;height: 54px; transition: height 0.3s cubic-bezier(0.25, 1, 0.5, 1); display:block; margin-left: auto !important; margin-right: 12px !important; overflow: visible; position: relative;}
+
+/* ─── Unread messages carousel (beneath calendar) ─── */
+.unreads-carousel{display:flex;align-items:center;gap:4px;width:100%;flex:1;min-height:0;}
+.unreads-viewport{position:relative;flex:1;overflow:hidden;height:100%;border-radius:12px;min-width:0;}
+.unreads-track{display:flex;height:100%;transition:transform .35s cubic-bezier(0.16,1,0.3,1);will-change:transform;}
+.unread-card{
+  flex:0 0 100%;box-sizing:border-box;height:100%;min-width:0;
+  display:flex;align-items:center;gap:10px;padding:8px 10px;
+  background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);
+  border-radius:12px;
+}
+.unread-card-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;background:rgba(255,255,255,0.1);}
+.unread-card-body{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;}
+.unread-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.unread-card-sender{font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.unread-card-time{font-size:10px;font-weight:600;color:rgba(255,255,255,0.4);flex-shrink:0;}
+.unread-card-text{font-size:11px;font-weight:500;color:rgba(255,255,255,0.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.unreads-nav{
+  flex-shrink:0;width:22px;height:22px;border-radius:50%;border:none;
+  background:rgba(255,255,255,0.1);color:#fff;font-size:14px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+}
+.unreads-nav:hover{background:rgba(255,255,255,0.2);}
+.unreads-nav:disabled{opacity:0.25;cursor:default;}
+.unreads-dots{display:flex;gap:4px;justify-content:center;padding-top:2px;}
+.unreads-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.25);transition:background .2s ease,width .2s ease;}
+.unreads-dot.active{background:#34c759;width:12px;}
+.dash-cal.show-grid { height: 175px; }
+.notch[data-state="music"] .dash-cal, .notch[data-state="music"] .dash-sep {display: none !important;}
+.dash-cal-row{display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;padding-left:10px;box-sizing:border-box;}
+.dash-month-large{display:flex;align-items:center;justify-content:center;gap:5px;font-size:26px;font-weight:800;letter-spacing:-0.04em;color:#fff;line-height:1;opacity:1;flex-shrink:0;}
+/* Nav arrows hidden — browsing is via horizontal scroll (matches design) */
+.cal-arrow{display:none;}
+.dash-cal-right{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:1;min-width:0;}
+
+.panel-unreads { background: #000; }
+.unreads-carousel.clickable .unread-card{cursor:pointer;}
+
+/* Quick Start launcher */
+.ql-label{font-size:13px;font-weight:600;color:#fff;padding:0 2px;margin:auto 0 5px 2px;}
+.quick-launch-grid{
+  width:100%;flex:none;display:flex;align-items:center;justify-content:space-evenly;
+  background:#fff;
+  border-radius:14px;padding:8px;box-sizing:border-box;margin-bottom:4px;
+}
+.ql-square{
+  width:34px;height:34px;border-radius:10px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;
+  background:#d8d8dd;border:none;
+  color:#000;
+  transition:background .15s ease,transform .15s ease,box-shadow .15s ease;
+}
+.ql-square:hover{background:#c7c7ce;transform:translateY(-1px);}
+.ql-square:active{transform:translateY(0) scale(0.94);}
+.ql-square[data-has-app="true"]{border:none;background:transparent;box-shadow:none;}
+.ql-square[data-has-app="true"]{overflow:visible;}
+.ql-square[data-has-app="true"]:hover{box-shadow:none;transform:translateY(-1px);}
+.ql-delete{
+  position:absolute;top:-6px;right:-6px;width:15px;height:15px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:none;border-radius:50%;background:#ff3b30;color:#fff;cursor:pointer;
+  opacity:0;transform:scale(0.6);pointer-events:none;
+  transition:opacity .12s ease,transform .12s ease,background .12s ease;
+  box-shadow:0 1px 3px rgba(0,0,0,0.45);z-index:2;
+}
+.ql-square[data-has-app="true"]:hover .ql-delete{opacity:1;transform:scale(1);pointer-events:auto;}
+.ql-delete:hover{background:#ff5b52;}
+.ql-delete:active{transform:scale(0.85);}
+.ql-square img{width:100%;height:100%;object-fit:cover;border-radius:9px;pointer-events:none;}
+.ql-square.ql-pinning{animation:ql-pulse 0.9s ease-in-out infinite;}
+@keyframes ql-pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+.dash-cal-strip{
+  display:flex;
+  justify-content:flex-start;
+  gap:6px;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  scrollbar-width:none; /* Firefox */
+  cursor:grab;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 30%, black 70%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, black 30%, black 70%, transparent 100%);
+}
+.dash-cal-strip.dragging{cursor:grabbing;}
+.dash-cal-strip.dragging .day{cursor:grabbing;}
+.dash-cal-strip::-webkit-scrollbar {
+  display:none; /* Chrome/Safari */
+}
+
+.dash-cal-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: rgba(255,255,255,0.4);
+  font-weight: 500;
+}
+
+/* --- FILE TRAY --- */
+.panel-file-tray { background: #000; }
+.ft-left:hover .ft-share-icon { background: rgba(255,255,255,0.2) !important; cursor: pointer; }
+.ft-file {
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: grab;
+  position: relative;
+  flex-shrink: 0;
+}
+.ft-file:active { cursor: grabbing; }
+.ft-file-thumb-container {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(255,255,255,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.ft-file-thumb-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ft-file-name-label {
+  font-size: 11px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  text-align: center;
+  font-weight: 500;
+}
+.ft-file-ext { font-size: 14px; font-weight: 700; color: #fff; text-transform: uppercase; }
+.ft-file-del { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #ea4335; color: #fff; font-size: 16px; line-height: 16px; display: none; align-items: center; justify-content: center; cursor: pointer; z-index: 10; font-weight: bold; padding-bottom: 2px; }
+.ft-file:hover .ft-file-del { display: flex; }
+.ft-dropzone.drag-over { border-color: #4285F4 !important; background: rgba(66, 133, 244, 0.1) !important; }
+
+.day{
+  display:flex;flex-direction:column;align-items:center;
+  color:rgba(255,255,255,0.4);font-size:11px;font-weight:500;gap:6px;
+  padding:5px 7px; border-radius:12px;
+  transition:color .2s ease, opacity .12s linear, transform .12s linear;
+  letter-spacing:0.03em;min-width:26px;text-transform:uppercase;
+  cursor:grab;flex-shrink:0;will-change:opacity,transform;
+}
+/* Other days: regular weight, dim */
+.day span:last-child{font-size:16px;font-weight:500;letter-spacing:-0.01em;line-height:1;color:rgba(255,255,255,0.55)}
+.day:hover span:last-child{color:rgba(255,255,255,0.85);}
+/* Today: bold, blue font (no pill) — forced over the dim per-cell rules */
+.dash-cal-strip .day.active span,
+.dash-cal-strip .day.active span:first-child,
+.dash-cal-strip .day.active span:last-child{
+  color:#0a84ff !important;
+  font-weight:800 !important;
+}
+
+.dash-cal-footer{
+  display:flex;align-items:center;gap:8px;
+  font-size:12px;color:rgba(255,255,255,0.35);font-weight:600;
+  margin-top:2px;letter-spacing: -0.01em;
+}
+.dash-cal-footer svg{opacity:0.5}
+
+/* ═══ MUSIC PANEL ═══ */
+.panel-music{flex-direction:column;justify-content:center;padding:12px 18px 10px}
+.mu-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;min-width:0}
+.mu-art{
+  width:50px;height:50px;border-radius:10px;overflow:hidden;flex-shrink:0;
+  position:relative;background:#1a1a2e;
+}
+.mu-art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:10px;display:none;z-index:2}
+.mu-art-ph{width:100%;height:100%;position:relative;display:flex;align-items:center;justify-content:center}
+.mu-art-grad{position:absolute;inset:0;background:linear-gradient(135deg,#6C5CE7,#a29bfe);opacity:.6}
+.mu-art-note{position:relative;z-index:2;font-size:18px;color:rgba(255,255,255,.6)}
+.mu-info{flex:1;min-width:0;text-align:center;}
+.mu-title{font-size:13px;font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.mu-artist{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.equalizer{display:flex;align-items:flex-end;gap:3px;height:26px;flex-shrink:0}
+.equalizer span{width:3.5px;border-radius:2px;background:#fff;height:4px;transition:background .6s ease}
+
+.mu-seek{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.mu-time{font-size:9px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums;min-width:28px;text-align:center}
+.mu-bar{flex:1;height:3px;background:rgba(255,255,255,.08);border-radius:2px;position:relative;cursor:pointer}
+.mu-fill{height:100%;width:0%;background:rgba(255,255,255,.55);border-radius:2px;transition:width .5s linear}
+.mu-thumb{
+  position:absolute;top:50%;left:0%;transform:translate(-50%,-50%);
+  width:8px;height:8px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);opacity:0;
+  transition:opacity .2s ease,left .5s linear;
+}
+.notch.expanded:hover .mu-thumb{opacity:1}
+
+.mu-controls{display:flex;align-items:center;justify-content:center;gap:10px}
+.mu-btn{
+  border:none;background:transparent;color:rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  border-radius:50%;transition:all .15s ease;-webkit-app-region:no-drag;outline:none;
+  width:28px;height:28px;
+}
+.mu-btn:hover{color:rgba(255,255,255,.8);background:rgba(255,255,255,.06)}
+.mu-btn.skip{color:rgba(255,255,255,.85);width:32px;height:32px}
+.mu-btn.skip:hover{color:#fff;transform:scale(1.1)}
+.mu-btn.play{width:40px;height:40px;color:#fff}
+.mu-btn.play:hover{transform:scale(1.1)}
+.mu-btn.play:active{transform:scale(.92)}
+
+.notch.expanded[data-state=dnd]{width:140px;height:38px;border-radius:19px;border-radius: 0 0 16px 16px}
+.notch.expanded[data-state=dnd] #panelDnd{display:flex;opacity:1}
+.dash-equalizer { margin-left: auto; height: 16px; margin-right: 12px; }
+.dash-equalizer span { width: 3px; height: 3px; }
+
+/* Widgets Column */
+.dash-widgets {
+  flex: none !important;
+  width: 380px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px;
+  padding: 4px 0 4px 12px !important;
+  margin-left: auto !important;
+  margin-right: 24px !important;
+  transform: none !important;
+  transition: background 0.2s;
+}
+.search-box-container {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+  height: 44px;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  background: #fff;
+  border-radius: 99px;
+  padding: 8px 12px;
+  gap: 8px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+  transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), background 0.2s, box-shadow 0.2s;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+.search-mic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+}
+
+/* Invisible hit area to prevent hover flicker when it moves */
+.search-mic::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  left: -48px;
+  right: -10px;
+  background: transparent;
+}
+
+.search-mic svg {
+  transition: transform 0.2s;
+  z-index: 2;
+}
+
+.search-box-container:has(.search-mic:hover) .search-box {
+    width: calc(100% - 40px) !important;
+}
+
+.search-mic:hover {
+    width: 32px;
+    height: 32px;
+    background: #fff;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+}
+
+.search-mic:hover svg {
+    transform: scale(1.1);
+}
+
+.dash-battery {
+    margin-right: 24px;
+}
+#dashBattPctText {
+    line-height: 1;
+    transform: translateY(-1px);
+}
+
+.search-box:focus-within {
+  background: #f0f0f0;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.3);
+}
+.search-box input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #000;
+  font-size: 13px;
+  font-weight: 500;
+  width: 100%;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-app-region: no-drag;
+}
+.search-box input::placeholder {
+  color: rgba(0, 0, 0, 0.4);
+}
+/* ═══ WEATHER WIDGET — Apple Weather layout ═══
+   The dashboard slot is wide and short (368x80), so the reference's stacked
+   arrangement is turned on its side: current conditions on the left, the
+   hourly strip filling the space to the right rather than the bottom. */
+.dash-weather {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(150deg, #4a8fd4, #2f6ca8);
+  /* Same lift as the stocks card: both widgets fill an identical 368x80 box,
+     but only stocks cast a shadow, which read as the two being different
+     sizes. */
+  box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+  transition: background 0.6s ease;
+}
+/* Sky colour follows the conditions, the way the real widget does. */
+.weather-sunny  { background: linear-gradient(150deg, #57a8ef, #1d6bc2); }
+.weather-cloudy { background: linear-gradient(150deg, #6f8fae, #3f5f7e); }
+.weather-rainy  { background: linear-gradient(150deg, #4a5c75, #232c38); }
+.weather-snowy  { background: linear-gradient(150deg, #9fbcdc, #6d8bab); }
+.weather-night  { background: linear-gradient(150deg, #2c3e5c, #131c2b); }
+
+.wx-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 152px;
+}
+.wx-city {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wx-temp-row { display: flex; align-items: center; gap: 6px; }
+.wx-temp {
+  font-size: 27px;
+  font-weight: 300;   /* Apple sets the big temperature in a light weight */
+  line-height: 1.1;
+  letter-spacing: -0.8px;
+}
+.wx-glyph { display: flex; align-items: center; line-height: 0; }
+.wx-glyph svg, .wx-hour-glyph svg { display: block; }
+.wx-cond {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wx-hl { font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,0.72); white-space: nowrap; flex-shrink: 0; }
+/* Conditions and the day range share one line — four stacked lines overflow
+   the 80px slot and clip the city. */
+.wx-meta { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+
+/* Hourly strip. Columns share the width evenly so they stay on a grid even
+   when a temperature goes from two digits to three. */
+.wx-hourly {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  border-left: 1px solid rgba(255,255,255,0.18);
+  padding-left: 12px;
+}
+.wx-hour {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.wx-hour-time {
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable", "SF Pro Display", -apple-system, "Segoe UI", sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: rgba(255,255,255,0.78);
+  white-space: nowrap;
+}
+.wx-hour-glyph { display: flex; align-items: center; justify-content: center; line-height: 0; }
+.wx-hour-temp {
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable", "SF Pro Display", -apple-system, "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ═══ STOCKS WIDGET (Markets) — white, like the reference ═══ */
+.dash-stocks{
+  flex:1;min-height:0;box-sizing:border-box;
+  background:#ffffff;border:1px solid rgba(0,0,0,0.06);
+  box-shadow:0 4px 14px rgba(0,0,0,0.25);
+  border-radius:16px;padding:6px 10px 7px;
+  display:flex;flex-direction:column;gap:3px;overflow:visible;
+}
+.stocks-header{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1a1a1a;flex-shrink:0;}
+.stocks-header .stocks-chevron{color:rgba(0,0,0,0.4);margin-left:1px;}
+/* Body holds the scrolling cards (search lives up in the header) */
+.stocks-body{display:flex;flex:1;min-height:0;gap:8px;align-items:stretch;}
+/* Show 3 cards at a time; any extras scroll horizontally. Small top pad leaves
+   room for the watchlist remove-× without pushing the cards down. */
+.stocks-row{display:flex;flex:1;gap:7px;min-height:0;overflow-x:auto;overflow-y:visible;padding-top:3px;scrollbar-width:none;}
+.stocks-row::-webkit-scrollbar{display:none;}
+.stocks-loading{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;color:rgba(0,0,0,0.4);}
+.stock-item{
+  flex:1 0 calc((100% - 14px) / 3);min-width:0;position:relative;overflow:visible;
+  display:flex;flex-direction:column;gap:1px;
+  background:rgba(0,0,0,0.04);border-radius:10px;padding:6px 8px 20px;
+}
+/* Top row: index name (left) + change% (right), like the reference */
+.stock-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-shrink:0;}
+.stock-name{flex:1;min-width:0;font-size:10px;font-weight:700;color:rgba(0,0,0,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0.01em;line-height:1.3;}
+.stock-change{flex-shrink:0;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;}
+.stock-change.up{color:#16a34a;}
+.stock-change.down{color:#dc2626;}
+.stock-price{flex-shrink:0;font-size:14px;font-weight:800;color:#111;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* Empty watchlist slot: same footprint as a stock card, just a grey square. */
+.stock-slot{
+  align-items:center;justify-content:center;cursor:pointer;
+  background:rgba(0,0,0,0.07);color:rgba(0,0,0,0.35);
+  border:1px dashed rgba(0,0,0,0.18);padding:6px 8px;
+  transition:background .18s ease,color .18s ease;
+}
+.stock-slot:hover{background:rgba(0,0,0,0.12);color:rgba(0,0,0,0.6);}
+/* The line and its "now" dot share one box so the dot can be placed by
+   percentage — a <circle> inside the SVG would be squashed into an ellipse by
+   preserveAspectRatio="none". */
+.stock-spark-wrap{position:absolute;left:0;right:0;bottom:0;height:20px;pointer-events:none;z-index:0;}
+.stock-spark{position:absolute;inset:0;width:100%;height:100%;opacity:0.95;}
+.stock-dot{
+  position:absolute;width:4px;height:4px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,0.9);
+}
+/* An absolutely-positioned SVG paints above in-flow content no matter the DOM
+   order, so the text needs its own stacking to sit ON TOP of the line. */
+.stock-top,.stock-price{position:relative;z-index:1;}
+
+/* ═══ WIDGET PICKER ═══ */
+.widget-picker{
+  position:absolute;top:2px;right:0;z-index:40;width:150px;box-sizing:border-box;
+  background:#ffffff;border:1px solid rgba(0,0,0,0.08);border-radius:12px;padding:6px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.28);
+  display:flex;flex-direction:column;gap:2px;
+  animation:wp-in .16s var(--ease);
+}
+@keyframes wp-in{from{opacity:0;transform:translateY(-6px) scale(0.97);}to{opacity:1;transform:none;}}
+.wp-title{font-size:10px;font-weight:700;color:rgba(0,0,0,0.45);text-transform:none;letter-spacing:0.05em;padding:4px 8px 3px;}
+.wp-item{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;color:#111;transition:background .15s ease;}
+.wp-item:hover{background:rgba(0,0,0,0.06);}
+.wp-name{flex:1;}
+.wp-check{color:#0a84ff;font-weight:800;opacity:0;}
+.wp-item.selected .wp-check{opacity:1;}
+
+/* ═══ STOCKS: market/watchlist dropdown ═══ */
+.stocks-header{position:relative;}
+.stocks-mode-btn{
+  display:flex;align-items:center;gap:3px;
+  background:none;border:none;padding:0;margin:0;cursor:pointer;
+  font-size:12px;font-weight:700;color:#1a1a1a;line-height:1;
+}
+.stocks-mode-btn .stocks-chevron{color:rgba(0,0,0,0.4);transition:transform .18s ease;}
+.stocks-mode-btn.open .stocks-chevron{transform:rotate(180deg);}
+.stocks-mode-menu{
+  position:absolute;top:22px;left:18px;z-index:45;width:150px;box-sizing:border-box;
+  background:#ffffff;border:1px solid rgba(0,0,0,0.08);border-radius:10px;padding:4px;
+  box-shadow:0 10px 26px rgba(0,0,0,0.28);
+  flex-direction:column;gap:1px;
+  animation:wp-in .15s var(--ease);
+}
+.sm-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:600;color:#1a1a1a;transition:background .12s ease;}
+.sm-item:hover{background:rgba(0,0,0,0.06);}
+.sm-name{flex:1;}
+.sm-check{color:#0a84ff;font-weight:800;opacity:0;}
+.sm-item.selected .sm-check{opacity:1;}
+
+/* ═══ STOCKS: watchlist search (small grey pill, sits beside the title) ═══ */
+.watchlist-add{
+  display:flex;align-items:center;gap:4px;flex-shrink:0;box-sizing:border-box;
+  align-self:center;width:124px;height:20px;padding:0 8px;border-radius:99px;
+  margin-left:10px;
+  background:#eceded;border:1px solid rgba(0,0,0,0.06);
+}
+.watchlist-add:focus-within{background:#e4e6e7;border-color:rgba(0,0,0,0.12);}
+.wl-search-ic{color:rgba(0,0,0,0.45);flex-shrink:0;cursor:pointer;}
+.watchlist-add input{
+  flex:1;min-width:0;height:100%;box-sizing:border-box;
+  border:none;background:transparent;padding:0;
+  font-size:11px;font-weight:600;color:#111;outline:none;text-transform:uppercase;
+}
+.watchlist-add input::placeholder{color:rgba(0,0,0,0.4);text-transform:none;font-weight:500;}
+
+/* Remove (×) — white × on a red circle, pinned to the card's corner */
+.stock-remove{
+  position:absolute;top:-3px;right:-3px;z-index:4;
+  width:17px;height:17px;border-radius:50%;border:none;cursor:pointer;
+  background:#e0342b;color:#fff;
+  font-size:13px;line-height:1;font-weight:700;
+  display:none;align-items:center;justify-content:center;padding:0 0 1px;
+  box-shadow:0 1px 4px rgba(0,0,0,0.35);
+}
+.stock-item:hover .stock-remove{display:flex;}
+.stock-remove:hover{background:#c22a22;}
+
+
+
+/* ═══ WIDGET CAROUSEL ═══ */
+/* The search pill is a fixed control, never the thing that gives way when
+   the column runs short on space. */
+.search-box-container{flex:0 0 auto;}
+
+.widget-nav{
+  position:absolute;right:-34px;top:66%;transform:translateY(-50%);
+  z-index:12;border:none;cursor:pointer;background:none;padding:0;
+  color:#fff;display:flex;align-items:center;justify-content:center;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5));
+  transition:transform .15s ease;
+}
+/* Left-hand twin of the carousel arrow. */
+.widget-nav-prev{right:auto;left:-22px;}
+.widget-nav:hover{transform:translateY(-50%) scale(1.18);}
+.widget-nav:active{transform:translateY(-50%) scale(0.9);}
+.notch[data-state="music"] .dash-widgets {
+ display: none !important;
+}
+
+/* ─── Music dashboard (opened via the mini-player caret) ───
+   Same wide/short shape as the idle dashboard — NOT the tall 460 forced-full.
+   Music player sits on the left where the calendar + quick start normally are,
+   with the search bar + weather widgets beside it on the right. */
+.notch.expanded.forced-full[data-state="music"] {
+  width: 820px !important;
+  height: 195px !important;
+  border-radius: 0 0 24px 24px !important;
+}
+/* Re-show the widgets column the plain music-state rule hides above. */
+.notch.forced-full[data-state="music"] .dash-widgets {
+  display: flex !important;
+}
+/* The music player replaces the calendar + quick start entirely. */
+.notch.forced-full[data-state="music"] .dash-mid-col {
+  display: none !important;
+}
+
+/* Timer and Recording UI Styles */
+#recPauseBtn:hover, #timerPauseBtn:hover, #timerCancelBtn:hover { filter: brightness(1.2); }
+#recStopBtn:hover { border-color: rgba(255,255,255,0.6) !important; }
+
+/* Weather Forecast */
+.weather-top-row { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 8px; }
+.weather-bottom-row { display: flex; justify-content: space-between; width: 100%; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; }
+.weather-forecast-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wf-time { font-size: 11px; color: rgba(255,255,255,0.6); font-weight: 500; }
+.wf-icon { font-size: 14px; }
+.wf-temp { font-size: 12px; color: #fff; font-weight: 600; }
+
+/* (Legacy stocks stub removed — styles now live in the STOCKS WIDGET section above) */
+
+/* Sports Widget */
+.dash-sports { display: flex; flex-direction: column; justify-content: center; background: rgba(255, 255, 255, 0.05); border-radius: 16px; padding: 12px; }
+.sports-header { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; margin-bottom: 6px; text-align: center; }
+.sports-matchup { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.team { display: flex; align-items: center; gap: 8px; }
+.team-name { font-size: 14px; font-weight: 700; color: #fff; }
+.team-score { font-size: 16px; font-weight: 800; color: #fff; }
+.sports-status { font-size: 11px; color: rgba(255,255,255,0.6); font-weight: 500; text-align: center; }
+
+/* --- MESSAGING (Apple Style) --- */
+.notch.expanded[data-state="msg-mini"]{width:390px;height:78px;border-radius:0 0 32px 32px}
+.notch.expanded[data-state="msg-expanded"]{width:380px;height:160px;border-radius:0 0 36px 36px}
+
+.notch.expanded[data-state="msg-mini"] #panelMsgMini,
+.notch.expanded[data-state="msg-expanded"] #panelMsgExpanded { display:flex; opacity:1; }
+
+/* Message Mini */
+.panel-msg-mini { width:100%; height:100%; align-items:center; padding:0 18px; cursor:pointer; }
+.msg-avatar-wrapper { position:relative; width:44px; height:44px; flex-shrink:0; }
+.msg-avatar { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.msg-app-icon { position:absolute; bottom:-2px; right:-2px; width:16px; height:16px; background:#34c759; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #000; }
+.msg-name { font-size:14px; font-weight:700; color:#fff; }
+.msg-time { font-size:12px; color:rgba(255,255,255,0.5); }
+
+/* Message Expanded */
+.panel-msg-expanded { width:100%; height:100%; flex-direction:column; padding:16px; }
+.msg-exp-top { display:flex; gap:12px; margin-bottom:12px; }
+.msg-exp-info { display:flex; flex-direction:column; flex:1; }
+.msg-exp-header { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+.msg-app-icon-small { width:14px; height:14px; background:#34c759; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.msg-app-icon-small svg { width:8px; height:8px; }
+.msg-exp-text { font-size:13px; color:rgba(255,255,255,0.9); line-height:1.4; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+
+
+
+/* ---------------------------------------
+   Messages (Mini & Expanded)
+   --------------------------------------- */
+.panel-msg-mini {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 0 18px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+.msg-avatar-wrapper {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+/* Only the notification view uses the large avatar; the expanded reply panel
+   keeps its smaller one so its layout is unaffected. */
+.panel-msg-mini .msg-avatar-wrapper { width: 44px; height: 44px; }
+.panel-msg-mini .msg-avatar-initials { font-size: 16px; }
+.msg-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+}
+/* Senders often arrive with no avatar. Sit initials underneath the <img> and
+   hide the img when there's nothing to show, rather than leaving a broken
+   image or a stock photo of someone who isn't the sender. */
+.msg-avatar:not([src]) { display: none; }
+.msg-avatar-initials {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #4a4a4f, #2c2c30);
+  color: rgba(255,255,255,0.92);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.msg-app-icon {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  background: #22c55e;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #000;
+}
+.msg-mini-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.msg-mini-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.msg-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Two lines, then ellipsis — long texts get a real preview instead of being
+   cut after a few words, and the panel height stays fixed either way. */
+.msg-text {
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(255,255,255,0.62);
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.msg-time {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.45);
+}
+
+.panel-msg-expanded {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+.msg-exp-top {
+  display: flex;
+  gap: 12px;
+}
+.msg-exp-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.msg-exp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.msg-app-icon-small {
+  width: 14px;
+  height: 14px;
+  background: #22c55e;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.msg-exp-text {
+  font-size: 15px;
+  font-weight: 400;
+  color: rgba(255,255,255,0.9);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Staged attachment, shown above the reply bar until it is sent or removed. */
+.msg-attach-chip{
+  display:none;align-items:center;gap:8px;align-self:flex-start;
+  max-width:100%;margin-bottom:6px;padding:4px 8px 4px 4px;
+  background:rgba(255,255,255,0.1);border-radius:10px
+}
+.msg-attach-chip.visible{display:flex}
+.msg-attach-chip img{
+  width:28px;height:28px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:rgba(0,0,0,0.3)
+}
+.msg-attach-chip span{
+  font-size:12px;font-weight:500;color:rgba(255,255,255,0.8);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px
+}
+.msg-attach-x{
+  flex:0 0 auto;width:16px;height:16px;border-radius:50%;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.75)
+}
+.msg-attach-x:hover{background:rgba(255,255,255,0.3);color:#fff}
+.msg-reply-status{
+  align-self:flex-start;min-height:0;margin-bottom:4px;
+  font-size:11px;font-weight:600;color:rgba(255,255,255,0.5)
+}
+.msg-reply-status.ok{color:var(--green)}
+.msg-reply-status.err{color:var(--red);max-width:100%;white-space:normal;line-height:1.3}
+
+.msg-reply-bar {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(230, 230, 230, 0.95);
+  padding: 8px 12px;
+  border-radius: 28px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}
+.msg-reply-attach {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #666;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.msg-reply-attach:hover {
+  background-color: rgba(0, 0, 0, 0.08);
+  color: #333;
+}
+.msg-reply-input {
+  flex: 1;
+  height: 36px;
+  background: transparent;
+  border: none;
+  color: #000;
+  font-size: 16px;
+  font-weight: 500;
+  outline: none;
+  font-family: inherit;
+}
+.msg-reply-input::placeholder {
+  color: rgba(0, 0, 0, 0.5);
+}
+.msg-reply-send {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #007aff;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s;
+}
+.msg-reply-send:hover {
+  transform: scale(1.05);
+}
+.msg-reply-send:active {
+  transform: scale(0.95);
+}
+
+
+/* ═══ WIDGET CAROUSEL ═══
+   A carousel drum, not a slide: the rotation axis sits BEHIND the card via the
+   z-offset on transform-origin, so rotateY swings each widget along a circular
+   path — it curves away into depth and the next returns on the far side.
+
+   This app runs with hardware acceleration off (see main.js — it prevents GPU
+   crashes that blanked the pairing QR), so every frame here is rasterised on
+   the CPU. The animation is therefore kept deliberately cheap: transform and
+   opacity only, no shadow or filter work while a card is moving, and each card
+   is isolated so the rest of the dashboard is not repainted with it. */
+.dash-widgets{perspective:820px;perspective-origin:50% 50%;}
+.dash-weather,.dash-stocks{
+  transform-origin:50% 50% -300px;   /* the drum's axis, behind the card */
+  backface-visibility:hidden;
+}
+/* Only promote/contain a card while it is actually moving — a permanent
+   will-change would keep two extra layers alive for a static dashboard. */
+.wgt-turning{
+  will-change:transform,opacity;
+  contain:layout paint;
+  /* Re-rasterising a 14px blur every frame is the single most expensive thing
+     in software compositing, and it is invisible mid-swing anyway. */
+  box-shadow:none !important;
+  transition:transform .34s cubic-bezier(.33,.7,.36,1), opacity .24s ease;
+}
+/* Leaving: stay opaque through the first half of the swing so the curve is
+   read before the card dissolves. */
+.wgt-leaving{transition:transform .34s cubic-bezier(.33,.7,.36,1), opacity .2s ease .12s;}
+/* Resting face — explicit, so a card interrupted mid-turn settles here. */
+.dash-weather.wgt-settled,.dash-stocks.wgt-settled{transform:none;opacity:1;}
+/* Off-stage faces of the drum. */
+.wgt-off-left{transform:rotateY(-34deg);opacity:0;}
+.wgt-off-right{transform:rotateY(34deg);opacity:0;}
+/* Arriving cards are parked off-stage with transitions suppressed, then
+   released a frame later; without this they animate in from wherever they
+   were last left on the drum. */
+.wgt-instant{transition:none !important;}
