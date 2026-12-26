@@ -1,7 +1,7 @@
 {
-  "name": "dynamic-notch",
+  "name": "maxel",
   "version": "1.0.0",
-  "description": "Dynamic Island-style notch overlay for Windows",
+  "description": "Dynamic Island-style overlay for Windows",
   "main": "main.js",
   "repository": {
     "type": "git",
@@ -29,8 +29,8 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "com.dynamicnotch.app",
-    "productName": "Dynamic Notch",
+    "appId": "com.maxel.app",
+    "productName": "Maxel",
     "directories": {
       "output": "dist"
     },
@@ -53,9 +53,9 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Dynamic Notch",
+      "shortcutName": "Maxel",
       "differentialPackage": false,
-      "artifactName": "DynamicNotch-${version}-setup.${ext}"
+      "artifactName": "Maxel-${version}-setup.${ext}"
     },
     "publish": [
       {
