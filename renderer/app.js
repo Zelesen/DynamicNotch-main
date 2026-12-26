@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════
-   Dynamic Notch — Core Logic (Rebuild)
+   Maxel — Core Logic (Rebuild)
    ═══════════════════════════════════════ */
 
 let isExpanded = false;
