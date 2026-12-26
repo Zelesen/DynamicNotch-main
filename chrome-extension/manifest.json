@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Dynamic Notch Connector",
+  "name": "Maxel Connector",
   "version": "1.0",
-  "description": "Connects Google Messages and Google Chat to the Dynamic Notch",
+  "description": "Connects Google Messages and Google Chat to Maxel",
   "permissions": [],
   "host_permissions": [
     "https://messages.google.com/*",
