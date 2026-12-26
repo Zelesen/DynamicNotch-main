@@ -1,8 +1,8 @@
-# Dynamic Notch for Windows
+# Maxel for Windows
 
 I will give you step-by-step instructions on how to use it and explain what it is. 
 
-Dynamic Notch is an Apple-inspired concept. Think of it as a Dynamic Island in a notch form for Windows computers.
+Maxel is an Apple-inspired concept. Think of it as a Dynamic Island in a notch form for Windows computers.
 
 ## What does it do?
 
@@ -22,7 +22,7 @@ Well, a LOT.You can:
 
 ## Install & run
 
-Dynamic Notch is an Electron app, so you run it with Node. It takes about a minute:
+Maxel is an Electron app, so you run it with Node. It takes about a minute:
 
 1. **Download the release folder zip** but REMEMBER TO EXTRACT ELEMENTS
 
@@ -50,7 +50,7 @@ Windows.
 
 ## How to pair messages?
 
-Simple click on the bottom arrow on your computer then it will show apps and then right click on dynamic notch and then click login to messages and then scan a qr code which pairs the messaging system with the notch and you're all set then!
+Simple click on the bottom arrow on your computer then it will show apps and then right click on Maxel and then click login to messages and then scan a qr code which pairs the messaging system with the notch and you're all set then!
 
 
   ## Pictures:
