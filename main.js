@@ -384,7 +384,7 @@ function createTray() {
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ]);
-  tray.setToolTip('Dynamic Notch');
+  tray.setToolTip('Maxel');
 
   tray.on('click', () => {
     safeSend('open-file-tray');
@@ -855,8 +855,8 @@ function createHiddenWindows() {
     // This bypasses Google's Trusted Types CSP that blocks script.textContent.
     hiddenMessages.webContents.executeJavaScript(`
       (function() {
-        if (window.__dynamicNotchInstalled) return;
-        window.__dynamicNotchInstalled = true;
+        if (window.__maxelInstalled) return;
+        window.__maxelInstalled = true;
 
         const OriginalNotification = window.Notification;
         if (!OriginalNotification) return;
@@ -913,7 +913,7 @@ function createHiddenWindows() {
         });
 
         window.Notification = InterceptedNotification;
-        console.log('[DynamicNotch] Notification interceptor installed with avatar support.');
+        console.log('[Maxel] Notification interceptor installed with avatar support.');
       })();
     `).catch(err => console.error('[Messages] Failed to inject interceptor:', err));
   });
