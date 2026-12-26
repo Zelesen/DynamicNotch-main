@@ -243,7 +243,7 @@ ipcRenderer.on('hidden-send-reply', async (event, payload) => {
     await deliverReply(job);
     ipcRenderer.send('hidden-reply-result', { id: job.id, ok: true });
   } catch (e) {
-    console.warn('[DynamicNotch] Reply failed:', e);
+    console.warn('[Maxel] Reply failed:', e);
     ipcRenderer.send('hidden-reply-result', { id: job.id, ok: false, error: e.message });
   }
 });
