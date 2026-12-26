@@ -9,7 +9,10 @@
 $me = $PID
 $targets = Get-CimInstance Win32_Process | Where-Object {
   $_.ProcessId -ne $me -and (
+    $_.ExecutablePath -like '*maxel*' -or
     $_.ExecutablePath -like '*dynamic-notch*' -or
+    ($_.CommandLine -like '*maxel*scripts*' -and
+     $_.Name -match 'powershell|sys-monitor|lock-monitor|battery-monitor') -or
     ($_.CommandLine -like '*dynamic-notch*scripts*' -and
      $_.Name -match 'powershell|sys-monitor|lock-monitor|battery-monitor')
   )
@@ -23,7 +26,9 @@ if (-not $targets) {
   Start-Sleep -Seconds 2
 }
 
-$left = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*dynamic-notch*' }).Count
+$left = @(Get-CimInstance Win32_Process | Where-Object {
+  $_.ExecutablePath -like '*maxel*' -or $_.ExecutablePath -like '*dynamic-notch*'
+}).Count
 $port = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
 Write-Host ("Electron left: {0}" -f $left)
 Write-Host ("Port 8080: {0}" -f $(if ($port) { 'still held' } else { 'free' }))
