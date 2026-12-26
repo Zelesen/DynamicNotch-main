@@ -208,7 +208,7 @@ async function pollOutbox() {
         try {
           await deliverReply(job);
         } catch (e) {
-          console.warn('[DynamicNotch] Reply failed:', e);
+          console.warn('[Maxel] Reply failed:', e);
           status = { id: job.id, ok: false, error: e.message };
         }
         fetch(NOTCH_API + '/reply-status', {
